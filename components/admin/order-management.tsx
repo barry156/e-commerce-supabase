@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Button } from '@/components/ui/button';
+import { getSupabase } from '@/lib/supabase/client';
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -10,6 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
+
+// The admin page only renders these components when Supabase is configured.
+const supabase = getSupabase()!;
 
 interface Order {
   id: string;
@@ -50,7 +53,7 @@ export default function OrderManagement() {
       `)
       .order('created_at', { ascending: false });
 
-    if (data) setOrders(data as any);
+    if (data) setOrders(data as unknown as Order[]);
   };
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
@@ -63,7 +66,7 @@ export default function OrderManagement() {
       if (error) throw error;
       toast.success('Bestellstatus aktualisiert');
       fetchOrders();
-    } catch (error) {
+    } catch {
       toast.error('Fehler beim Aktualisieren');
     }
   };

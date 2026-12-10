@@ -1,0 +1,210 @@
+{
+  "categories": [
+    {
+      "id": "mock-1",
+      "name": "Elektronik",
+      "slug": "elektronik",
+      "description": "Hochwertige Elektronikprodukte",
+      "image_url": "https://images.pexels.com/photos/356056/pexels-photo-356056.jpeg?auto=compress&cs=tinysrgb&w=800"
+    },
+    {
+      "id": "mock-2",
+      "name": "Mode",
+      "slug": "mode",
+      "description": "Stilvolle Modeartikel",
+      "image_url": "https://images.pexels.com/photos/1926769/pexels-photo-1926769.jpeg?auto=compress&cs=tinysrgb&w=800"
+    },
+    {
+      "id": "mock-3",
+      "name": "Sport & Fitness",
+      "slug": "sport-fitness",
+      "description": "Sportausrüstung und Fitness",
+      "image_url": "https://images.pexels.com/photos/2294361/pexels-photo-2294361.jpeg?auto=compress&cs=tinysrgb&w=800"
+    },
+    {
+      "id": "mock-4",
+      "name": "Haushalt",
+      "slug": "haushalt",
+      "description": "Haushaltsgeräte und Zubehör",
+      "image_url": "https://images.pexels.com/photos/1350789/pexels-photo-1350789.jpeg?auto=compress&cs=tinysrgb&w=800"
+    }
+  ],
+  "products": [
+    {
+      "id": "mock-p1",
+      "name": "Wireless Kopfhörer Pro",
+      "slug": "wireless-kopfhoerer-pro",
+      "price": 149.99,
+      "stock": 50,
+      "image_url": "https://images.pexels.com/photos/3394650/pexels-photo-3394650.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Premium Bluetooth Kopfhörer mit aktiver Geräuschunterdrückung und 30 Stunden Akkulaufzeit",
+      "category_id": "mock-1",
+      "is_active": true
+    },
+    {
+      "id": "mock-p2",
+      "name": "Smart Watch 5",
+      "slug": "smart-watch-5",
+      "price": 299.99,
+      "stock": 30,
+      "image_url": "https://images.pexels.com/photos/393047/pexels-photo-393047.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Smartwatch mit Fitness-Tracking, Herzfrequenzmessung und GPS",
+      "category_id": "mock-1",
+      "is_active": true
+    },
+    {
+      "id": "mock-p3",
+      "name": "4K Webcam Ultra",
+      "slug": "4k-webcam-ultra",
+      "price": 129.99,
+      "stock": 25,
+      "image_url": "https://images.pexels.com/photos/6937660/pexels-photo-6937660.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Professionelle 4K Webcam mit Autofokus und Mikrofon für Streaming und Videokonferenzen",
+      "category_id": "mock-1",
+      "is_active": true
+    },
+    {
+      "id": "mock-p4",
+      "name": "USB-C Hub Premium",
+      "slug": "usb-c-hub-premium",
+      "price": 79.99,
+      "stock": 40,
+      "image_url": "https://images.pexels.com/photos/4195404/pexels-photo-4195404.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Multifunktionaler USB-C Hub mit HDMI, USB 3.0 und SD-Kartenleser",
+      "category_id": "mock-1",
+      "is_active": true
+    },
+    {
+      "id": "mock-p5",
+      "name": "Designer T-Shirt",
+      "slug": "designer-t-shirt",
+      "price": 39.99,
+      "stock": 100,
+      "image_url": "https://images.pexels.com/photos/18257675/pexels-photo-18257675.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Hochwertiges Designer T-Shirt aus Bio-Baumwolle",
+      "category_id": "mock-2",
+      "is_active": true
+    },
+    {
+      "id": "mock-p6",
+      "name": "Lederjacke Premium",
+      "slug": "lederjacke-premium",
+      "price": 249.99,
+      "stock": 20,
+      "image_url": "https://images.pexels.com/photos/1124468/pexels-photo-1124468.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Elegante Lederjacke aus echtem Leder",
+      "category_id": "mock-2",
+      "is_active": true
+    },
+    {
+      "id": "mock-p7",
+      "name": "Sneaker Sport",
+      "slug": "sneaker-sport",
+      "price": 89.99,
+      "stock": 60,
+      "image_url": "https://images.pexels.com/photos/2529148/pexels-photo-2529148.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Bequeme Sneaker für Sport und Freizeit",
+      "category_id": "mock-2",
+      "is_active": true
+    },
+    {
+      "id": "mock-p8",
+      "name": "Sonnenbrille Aviator",
+      "slug": "sonnenbrille-aviator",
+      "price": 119.99,
+      "stock": 35,
+      "image_url": "https://images.pexels.com/photos/701877/pexels-photo-701877.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Klassische Aviator Sonnenbrille mit UV-Schutz",
+      "category_id": "mock-2",
+      "is_active": true
+    },
+    {
+      "id": "mock-p9",
+      "name": "Yoga Matte Premium",
+      "slug": "yoga-matte-premium",
+      "price": 49.99,
+      "stock": 45,
+      "image_url": "https://images.pexels.com/photos/3822906/pexels-photo-3822906.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Rutschfeste Yoga Matte aus umweltfreundlichem Material",
+      "category_id": "mock-3",
+      "is_active": true
+    },
+    {
+      "id": "mock-p10",
+      "name": "Hantelset 20kg",
+      "slug": "hantelset-20kg",
+      "price": 159.99,
+      "stock": 15,
+      "image_url": "https://images.pexels.com/photos/416717/pexels-photo-416717.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Verstellbares Hantelset mit 20kg Gesamtgewicht",
+      "category_id": "mock-3",
+      "is_active": true
+    },
+    {
+      "id": "mock-p11",
+      "name": "Fitness Tracker Band",
+      "slug": "fitness-tracker-band",
+      "price": 69.99,
+      "stock": 55,
+      "image_url": "https://images.pexels.com/photos/374619/pexels-photo-374619.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Fitness-Armband mit Herzfrequenzmessung und Schlaf-Tracking",
+      "category_id": "mock-3",
+      "is_active": true
+    },
+    {
+      "id": "mock-p12",
+      "name": "Laufschuhe Pro",
+      "slug": "laufschuhe-pro",
+      "price": 129.99,
+      "stock": 40,
+      "image_url": "https://images.pexels.com/photos/2385477/pexels-photo-2385477.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Professionelle Laufschuhe mit Dämpfungssystem",
+      "category_id": "mock-3",
+      "is_active": true
+    },
+    {
+      "id": "mock-p13",
+      "name": "Küchenmaschine Deluxe",
+      "slug": "kuechenmaschine-deluxe",
+      "price": 349.99,
+      "stock": 12,
+      "image_url": "https://images.pexels.com/photos/6996340/pexels-photo-6996340.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Multifunktionale Küchenmaschine mit 10 Programmen",
+      "category_id": "mock-4",
+      "is_active": true
+    },
+    {
+      "id": "mock-p14",
+      "name": "Staubsauger Roboter",
+      "slug": "staubsauger-roboter",
+      "price": 299.99,
+      "stock": 18,
+      "image_url": "https://images.pexels.com/photos/7641488/pexels-photo-7641488.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Intelligenter Saugroboter mit App-Steuerung",
+      "category_id": "mock-4",
+      "is_active": true
+    },
+    {
+      "id": "mock-p15",
+      "name": "Kaffeemaschine Barista",
+      "slug": "kaffeemaschine-barista",
+      "price": 449.99,
+      "stock": 10,
+      "image_url": "https://images.pexels.com/photos/324028/pexels-photo-324028.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Premium Kaffeemaschine mit Milchaufschäumer",
+      "category_id": "mock-4",
+      "is_active": true
+    },
+    {
+      "id": "mock-p16",
+      "name": "Luftreiniger Smart",
+      "slug": "luftreiniger-smart",
+      "price": 199.99,
+      "stock": 22,
+      "image_url": "https://images.pexels.com/photos/7417513/pexels-photo-7417513.jpeg?auto=compress&cs=tinysrgb&w=800",
+      "description": "Intelligenter Luftreiniger mit HEPA-Filter",
+      "category_id": "mock-4",
+      "is_active": true
+    }
+  ]
+}

@@ -1,185 +1,86 @@
-"use client";
+'use client';
 
-import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCart } from '@/hooks/use-cart';
-import { useAuth } from '@/contexts/auth-context';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import OrderSummary from '@/components/order-summary';
+import { useCart } from '@/contexts/cart-context';
+import { formatPrice } from '@/lib/pricing';
 
 export default function CartPage() {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { items, updateQuantity, removeFromCart, total } = useCart();
+  const { lines, ready, subtotal, shipping, total, setQuantity, remove } = useCart();
 
-  if (!user) {
+  const run = async (action: () => Promise<void>, error: string) => {
+    try {
+      await action();
+    } catch {
+      toast.error(error);
+    }
+  };
+
+  if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <Card className="max-w-md mx-auto text-center">
-          <CardContent className="pt-6">
-            <ShoppingBag className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-            <h2 className="text-2xl font-bold mb-2">Warenkorb leer</h2>
-            <p className="text-muted-foreground mb-4">
-              Bitte melden Sie sich an, um Ihren Warenkorb zu sehen
-            </p>
-            <Button asChild>
-              <Link href="/anmelden">Anmelden</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="container mx-auto px-4 py-12" aria-busy="true">
+        <Skeleton className="mb-8 h-10 w-48" />
+        <Skeleton className="h-32 w-full max-w-2xl" />
       </div>
     );
   }
 
-  if (items.length === 0) {
+  if (!lines.length) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <Card className="max-w-md mx-auto text-center">
-          <CardContent className="pt-6">
-            <ShoppingBag className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-            <h2 className="text-2xl font-bold mb-2">Warenkorb ist leer</h2>
-            <p className="text-muted-foreground mb-4">
-              Sie haben noch keine Produkte in Ihrem Warenkorb
-            </p>
-            <Button asChild>
-              <Link href="/produkte">Produkte durchsuchen</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="container mx-auto flex flex-col items-center px-4 py-24 text-center">
+        <ShoppingBag aria-hidden className="h-14 w-14 text-muted-foreground" />
+        <h1 className="mt-4 text-2xl font-bold">Ihr Warenkorb ist leer</h1>
+        <p className="mt-2 text-muted-foreground">Entdecken Sie unsere Produkte und legen Sie etwas in den Warenkorb.</p>
+        <Button asChild className="mt-8"><Link href="/produkte">Produkte entdecken</Link></Button>
       </div>
     );
   }
-
-  const handleUpdateQuantity = async (cartItemId: string, newQuantity: number) => {
-    try {
-      await updateQuantity(cartItemId, newQuantity);
-      toast.success('Menge aktualisiert');
-    } catch (error) {
-      toast.error('Fehler beim Aktualisieren der Menge');
-    }
-  };
-
-  const handleRemove = async (cartItemId: string) => {
-    try {
-      await removeFromCart(cartItemId);
-      toast.success('Artikel entfernt');
-    } catch (error) {
-      toast.error('Fehler beim Entfernen des Artikels');
-    }
-  };
 
   return (
     <div className="container mx-auto px-4 py-12">
-      <h1 className="text-4xl font-bold mb-8">Warenkorb</h1>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          {items.map((item) => (
-            <Card key={item.id}>
-              <CardContent className="p-6">
-                <div className="flex gap-4">
-                  <div className="relative w-24 h-24 flex-shrink-0">
-                    {item.product.image_url ? (
-                      <Image
-                        src={item.product.image_url}
-                        alt={item.product.name}
-                        fill
-                        className="object-cover rounded"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-slate-200 dark:bg-slate-700 rounded" />
-                    )}
-                  </div>
-
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-lg mb-2">
-                      {item.product.name}
-                    </h3>
-                    <p className="text-2xl font-bold text-primary mb-4">
-                      {item.product.price.toFixed(2)} €
-                    </p>
-
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1}
-                        >
-                          <Minus className="h-4 w-4" />
-                        </Button>
-                        <span className="w-12 text-center font-medium">
-                          {item.quantity}
-                        </span>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                          disabled={item.quantity >= item.product.stock}
-                        >
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleRemove(item.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <p className="text-xl font-bold">
-                      {(item.product.price * item.quantity).toFixed(2)} €
-                    </p>
-                  </div>
+      <h1 className="mb-8 text-3xl font-bold tracking-tight md:text-4xl">Warenkorb</h1>
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <ul className="h-fit divide-y rounded-2xl border">
+          {lines.map(({ productId, quantity, product }) => (
+            <li key={productId} className="flex gap-4 p-4 sm:p-6">
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {product.image_url && <Image src={product.image_url} alt="" fill sizes="96px" className="object-cover" />}
+              </div>
+              <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <Link href={`/produkte/${product.slug}`} className="font-semibold hover:underline">{product.name}</Link>
+                  <p className="text-sm text-muted-foreground">{formatPrice(product.price)} pro Stück</p>
                 </div>
-              </CardContent>
-            </Card>
+                <div className="flex items-center gap-3">
+                  <div role="group" aria-label={`Menge für ${product.name}`} className="flex items-center rounded-md border">
+                    <Button variant="ghost" size="icon" aria-label="Menge verringern" disabled={quantity <= 1}
+                      onClick={() => run(() => setQuantity(productId, quantity - 1), 'Menge konnte nicht geändert werden')}>
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                    <output aria-live="polite" className="w-8 text-center text-sm font-medium">{quantity}</output>
+                    <Button variant="ghost" size="icon" aria-label="Menge erhöhen" disabled={quantity >= product.stock}
+                      onClick={() => run(() => setQuantity(productId, quantity + 1), 'Menge konnte nicht geändert werden')}>
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <Button variant="ghost" size="icon" aria-label={`${product.name} entfernen`}
+                    onClick={() => run(() => remove(productId), 'Artikel konnte nicht entfernt werden')}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                  <p className="w-24 text-right font-semibold">{formatPrice(product.price * quantity)}</p>
+                </div>
+              </div>
+            </li>
           ))}
-        </div>
-
-        <div>
-          <Card className="sticky top-20">
-            <CardHeader>
-              <CardTitle>Bestellübersicht</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Zwischensumme</span>
-                <span className="font-medium">{total.toFixed(2)} €</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Versand</span>
-                <span className="font-medium">
-                  {total >= 50 ? 'Kostenlos' : '4.99 €'}
-                </span>
-              </div>
-              <div className="border-t pt-4">
-                <div className="flex justify-between text-lg font-bold">
-                  <span>Gesamt</span>
-                  <span>
-                    {(total >= 50 ? total : total + 4.99).toFixed(2)} €
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full" size="lg" asChild>
-                <Link href="/kasse">
-                  Zur Kasse
-                </Link>
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
+        </ul>
+        <OrderSummary subtotal={subtotal} shipping={shipping} total={total}>
+          <Button asChild size="lg" className="mb-6 w-full"><Link href="/kasse">Zur Kasse</Link></Button>
+        </OrderSummary>
       </div>
     </div>
   );

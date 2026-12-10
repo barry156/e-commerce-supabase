@@ -1,168 +1,77 @@
-# E-Commerce Platform - Next.js + Supabase + ChatGPT
+# Lumen Shop – E-Commerce mit Next.js 15 & Supabase
 
-A modern, full-featured e-commerce application built with Next.js, Supabase, and ChatGPT integration.
+Ein vollständiger Online-Shop als Portfolio-Projekt: Katalog mit Suche und Filtern, Warenkorb, Checkout, Bestellhistorie, Admin-Bereich und ein Einkaufsberater (OpenAI oder regelbasiert).
 
-## Features
+**Läuft auch ohne Backend:** Ohne Supabase-Zugangsdaten startet der Shop im Demo-Modus (Katalog aus `lib/demo-data.json`, Warenkorb und Bestellungen im `localStorage`).
 
-### Core E-Commerce Features
-- **Product Catalog**: Dynamic product listings with search and filtering
-- **Categories**: Organized product categorization
-- **Shopping Cart**: Real-time cart management with Supabase
-- **Checkout Process**: Complete order flow with address management
-- **Order History**: User order tracking and management
-- **User Authentication**: Secure email/password authentication via Supabase
+![Startseite](docs/startseite.jpg)
 
-### Admin Dashboard
-- **Product Management**: Full CRUD operations for products
-- **Category Management**: Manage product categories
-- **Order Management**: View and update order statuses
-- **Analytics Dashboard**: Overview of key metrics (products, orders, revenue)
+| Katalog mit Filtern in der URL | Einkaufsberater |
+| --- | --- |
+| ![Produkte](docs/produkte.jpg) | ![Berater](docs/berater.jpg) |
 
-### AI-Powered Chat Assistant
-- **ChatGPT Integration**: Intelligent shopping assistant
-- **Product Recommendations**: Context-aware product suggestions
-- **Natural Language**: German language support
-- **Chat History**: Conversation tracking in database
+## Tech-Stack
 
-## Tech Stack
+- **Next.js 15** (App Router, Server Components, Route Handler), **React 19**, **TypeScript** (strict)
+- **Supabase**: PostgreSQL, Auth, Row Level Security, eine `plpgsql`-Funktion für den Checkout
+- **Tailwind CSS** + Radix-UI-Komponenten (shadcn/ui)
+- **Zod** für Validierung, **Vitest** für Unit-Tests, **GitHub Actions** für CI
 
-- **Framework**: Next.js 13 (App Router)
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth
-- **Styling**: Tailwind CSS + shadcn/ui
-- **AI**: OpenAI ChatGPT API
-- **Language**: TypeScript
+## Was dieses Projekt zeigt
 
-## Getting Started
+### Sicherheit
+- **OpenAI-Schlüssel nur auf dem Server.** Die erste Version las `NEXT_PUBLIC_OPENAI_API_KEY` im Browser – damit war der Schlüssel für jeden Besucher sichtbar. Jetzt ruft der Browser `/api/chat` auf (Eingabe-Validierung mit Zod, Rate-Limit, Timeout).
+- **Preise und Bestand werden in der Datenbank berechnet.** Früher schickte der Browser die Gesamtsumme und verringerte den Lagerbestand selbst. Jetzt liest `place_order()` den Warenkorb, nimmt die Preise aus der Tabelle `products`, sperrt die Zeilen (`FOR UPDATE`) gegen Überverkauf und schreibt die Bestellung in einer Transaktion.
+- **Admin-Rechte über `app_metadata.role`.** Vorher durfte jeder angemeldete Nutzer Produkte anlegen und löschen. Die RLS-Policies prüfen jetzt `is_admin()`; die Rolle kann nur mit dem Service-Key gesetzt werden.
+- Kein Open Redirect bei `?weiter=`, eingeschränkte Bild-Hosts, Security-Header.
 
-### Prerequisites
+Details: [`supabase/migrations/20261210120000_harden_security.sql`](supabase/migrations/20261210120000_harden_security.sql)
 
-- Node.js 18+ installed
-- Supabase account (already configured)
-- OpenAI API key (for chat functionality)
-- Stripe account (optional, for payments)
+### Architektur
+- **Katalogseiten als Server Components**: schneller erster Aufruf, SEO-Metadaten pro Produkt, Filter und Sortierung in der URL (teilbar, Zurück-Taste funktioniert).
+- **Ein gemeinsamer Warenkorb-Context** statt mehrerer unabhängiger Kopien (vorher aktualisierte sich das Warenkorb-Symbol nicht). Gast-Warenkorb wird nach der Anmeldung mit dem Konto-Warenkorb zusammengeführt.
+- **Reine Funktionen für die Geschäftslogik** (`lib/cart.ts`, `lib/pricing.ts`, `lib/catalog.ts`) – getrennt von React und von Supabase und deshalb einfach testbar.
+- Fehler aus Supabase werden angezeigt statt stillschweigend durch Beispieldaten ersetzt.
 
-### Installation
+### Barrierefreiheit & UX
+- Skip-Link, sichtbarer Fokus, `aria-live` für Mengen und Chat, beschriftete Icon-Buttons, Formularfehler mit `aria-invalid`/`aria-describedby`
+- Funktionierendes mobiles Menü, Lade-Skelette, Leer- und Fehlerzustände, `prefers-reduced-motion`
+- Keine erfundenen Bewertungen mehr (vorher: fünf Sterne und „128 Bewertungen“ bei jedem Produkt)
 
-1. Clone the repository
-2. Install dependencies:
+## Lokal starten
+
 ```bash
 npm install
+npm run dev          # http://localhost:3000 – Demo-Modus
 ```
 
-3. Configure environment variables in `.env`:
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-NEXT_PUBLIC_OPENAI_API_KEY=your_openai_api_key
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_stripe_key (optional)
-STRIPE_SECRET_KEY=your_stripe_secret (optional)
+Mit Supabase: `.env.example` nach `.env.local` kopieren, URL und Anon-Key eintragen, dann die Migrationen in `supabase/migrations/` und `supabase/seed.sql` ausführen (Supabase CLI oder SQL-Editor). Einen Admin anlegen:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+where email = 'ihre@adresse.de';
 ```
 
-4. Run the development server:
-```bash
-npm run dev
-```
-
-5. Open [http://localhost:3000](http://localhost:3000)
-
-### Build for Production
+## Qualität
 
 ```bash
-npm run build
-npm start
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-## Database Schema
+Die gleichen Schritte laufen in GitHub Actions bei jedem Push.
 
-The application uses the following main tables:
-
-- **categories**: Product categories
-- **products**: Product catalog
-- **cart_items**: Shopping cart items
-- **orders**: Customer orders
-- **order_items**: Order line items
-- **chat_history**: AI chat conversations
-
-All tables have Row Level Security (RLS) enabled for data protection.
-
-## Project Structure
+## Projektstruktur
 
 ```
-/app
-  /admin - Admin dashboard
-  /anmelden - Authentication
-  /bestellungen - Order history
-  /kategorien - Categories
-  /kasse - Checkout
-  /produkte - Products
-  /warenkorb - Shopping cart
-/components
-  /admin - Admin components
-  /ui - shadcn/ui components
-  chat-widget.tsx - ChatGPT widget
-  navigation.tsx - Main navigation
-/contexts
-  auth-context.tsx - Authentication context
-/hooks
-  use-cart.ts - Shopping cart hook
-/lib
-  supabase.ts - Supabase client
-  stripe-config.ts - Stripe configuration
+app/                 Seiten (App Router) und /api/chat
+components/          UI-Komponenten, Admin-Bereich
+contexts/            Auth- und Warenkorb-Context
+lib/                 Katalog, Warenkorb-Logik, Preise, Checkout, Bestellungen
+supabase/            Migrationen und Seed-Daten
+tests/               Vitest-Unit-Tests
 ```
 
-## Features in Detail
+---
 
-### Shopping Experience
-- Responsive design for all devices
-- Real-time search and filtering
-- Product detail pages with images
-- Add to cart functionality
-- Secure checkout process
-- Free shipping over 50€
-
-### Admin Features
-- Create, edit, and delete products
-- Manage product categories
-- View and update order statuses
-- Dashboard with key metrics
-- Stock management
-
-### ChatGPT Assistant
-- Accessible from all pages (bottom-right button)
-- Product recommendations based on catalog
-- Answers questions in German
-- Maintains conversation context
-- Stores chat history in database
-
-## Security
-
-- Row Level Security (RLS) on all tables
-- Secure authentication with Supabase
-- Environment variables for sensitive data
-- Protected admin routes
-
-## Deployment
-
-This application is ready for deployment on Vercel:
-
-1. Push code to GitHub
-2. Import project in Vercel
-3. Configure environment variables
-4. Deploy
-
-## Configuration
-
-### OpenAI API Key
-Required for chat functionality. Get your API key from [OpenAI Platform](https://platform.openai.com/api-keys)
-
-### Stripe Integration
-Optional for payment processing. Configure Stripe keys in `.env` file.
-
-## Support
-
-For issues or questions, please check the documentation or create an issue in the repository.
-
-## License
-
-Private - All rights reserved
+Mamadou Siradio Barry · [github.com/barry156](https://github.com/barry156)

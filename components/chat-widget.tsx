@@ -1,258 +1,148 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Bot, Send, X, Minimize2, Sparkles } from 'lucide-react';
+import { formatPrice } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
-import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/contexts/auth-context';
+
+interface Suggestion {
+  name: string;
+  slug: string;
+  price: number;
+  image_url: string | null;
+}
 
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+  products?: Suggestion[];
 }
 
+const GREETING: Message = {
+  role: 'assistant',
+  content: 'Hallo! Ich helfe Ihnen, das passende Produkt zu finden. Wonach suchen Sie?',
+};
+
+const EXAMPLES = ['Kopfhörer', 'Geschenk unter 100 €', 'Etwas für den Sport'];
+
 export default function ChatWidget() {
-  const { user } = useAuth();
-  const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: 'Hallo! Ich bin Ihr persönlicher Shopping-Assistent. Wie kann ich Ihnen heute helfen?',
-    },
-  ]);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
+    listRef.current?.lastElementChild?.scrollIntoView({ block: 'end' });
+  }, [messages, open]);
 
-  const fetchProductContext = async () => {
-    const { data: products } = await supabase
-      .from('products')
-      .select('name, description, price, category_id')
-      .eq('is_active', true)
-      .limit(20);
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
 
-    const { data: categories } = await supabase
-      .from('categories')
-      .select('id, name');
-
-    return { products: products || [], categories: categories || [] };
-  };
-
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-
-    const userMessage: Message = { role: 'user', content: input };
-    setMessages((prev) => [...prev, userMessage]);
+  const send = async (text: string) => {
+    const content = text.trim();
+    if (!content || pending) return;
+    const history = [...messages, { role: 'user' as const, content }];
+    setMessages(history);
     setInput('');
-    setLoading(true);
-
+    setPending(true);
     try {
-      await supabase.from('chat_history').insert({
-        user_id: user?.id,
-        session_id: sessionId,
-        message: input,
-        role: 'user',
-      });
-
-      const context = await fetchProductContext();
-
-      const apiKey = process.env.NEXT_PUBLIC_OPENAI_API_KEY;
-      if (!apiKey) {
-        throw new Error('OpenAI API-Schlüssel nicht konfiguriert');
-      }
-
-      const systemPrompt = `Du bist ein freundlicher E-Commerce-Assistent für einen deutschen Online-Shop.
-
-Verfügbare Produkte: ${JSON.stringify(context.products)}
-Kategorien: ${JSON.stringify(context.categories)}
-
-Deine Aufgaben:
-- Beantworte Fragen zu Produkten und dem Shop auf Deutsch
-- Empfehle passende Produkte basierend auf Kundenwünschen
-- Hilf bei der Produktsuche
-- Erkläre Versand- und Rückgabebedingungen
-- Sei freundlich und professionell
-
-Wichtig: Antworte immer auf Deutsch und beziehe dich nur auf die verfügbaren Produkte.`;
-
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: 'gpt-3.5-turbo',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...messages.slice(-5).map((msg) => ({
-              role: msg.role,
-              content: msg.content,
-            })),
-            { role: 'user', content: input },
-          ],
-          temperature: 0.7,
-          max_tokens: 500,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        // Only role and text go to the server, and only the last messages
+        body: JSON.stringify({ messages: history.slice(-10).map(({ role, content }) => ({ role, content: content.slice(0, 500) })) }),
       });
-
-      if (!response.ok) {
-        throw new Error('Fehler bei der API-Anfrage');
-      }
-
-      const data = await response.json();
-      const assistantMessage: Message = {
-        role: 'assistant',
-        content: data.choices[0].message.content,
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-
-      await supabase.from('chat_history').insert({
-        user_id: user?.id,
-        session_id: sessionId,
-        message: assistantMessage.content,
-        role: 'assistant',
-      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMessages((m) => [...m, { role: 'assistant', content: data.reply, products: data.products }]);
     } catch (error) {
-      const errorMessage: Message = {
-        role: 'assistant',
-        content: 'Entschuldigung, es gab einen Fehler. Bitte versuchen Sie es später erneut.',
-      };
-      setMessages((prev) => [...prev, errorMessage]);
+      setMessages((m) => [
+        ...m,
+        { role: 'assistant', content: error instanceof Error && error.message ? error.message : 'Entschuldigung, gerade gibt es ein technisches Problem.' },
+      ]);
     } finally {
-      setLoading(false);
+      setPending(false);
     }
   };
 
   return (
     <>
-      {!isOpen && (
-        <Button
-          onClick={() => setIsOpen(true)}
-          size="lg"
-          className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-2xl z-50 bg-gradient-to-br from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 group"
+      <Button
+        size="lg"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="chat-panel"
+        className="fixed bottom-5 right-5 z-50 h-14 rounded-full px-5 shadow-lg"
+      >
+        {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
+        <span className="ml-2 hidden sm:inline">{open ? 'Schließen' : 'Beratung'}</span>
+      </Button>
+
+      {open && (
+        <section
+          id="chat-panel"
+          role="dialog"
+          aria-label="Einkaufsberater"
+          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+          className="fixed bottom-24 right-5 z-50 flex h-[min(560px,calc(100vh-8rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl"
         >
-          <div className="relative">
-            <Bot className="h-8 w-8 text-white" />
-            <Sparkles className="h-4 w-4 text-yellow-300 absolute -top-1 -right-1 animate-pulse" />
-          </div>
-        </Button>
-      )}
+          <header className="border-b bg-primary px-4 py-3 text-primary-foreground">
+            <p className="font-semibold">Einkaufsberater</p>
+            <p className="text-xs opacity-85">Empfiehlt nur Produkte aus unserem Sortiment</p>
+          </header>
 
-      {isOpen && (
-        <Card className="fixed bottom-6 right-6 w-96 h-[600px] shadow-2xl z-50 flex flex-col border-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900">
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Bot className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                <div className="absolute -top-1 -right-1 h-3 w-3 bg-green-500 rounded-full border-2 border-white animate-pulse"></div>
-              </div>
-              <CardTitle className="text-lg">KI Shopping-Assistent</CardTitle>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsOpen(false)}
-              >
-                <Minimize2 className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setIsOpen(false);
-                  setMessages([
-                    {
-                      role: 'assistant',
-                      content: 'Hallo! Ich bin Ihr persönlicher Shopping-Assistent. Wie kann ich Ihnen heute helfen?',
-                    },
-                  ]);
-                }}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex-1 p-0">
-            <ScrollArea className="h-full p-4" ref={scrollRef}>
-              <div className="space-y-4">
-                {messages.map((message, index) => (
-                  <div
-                    key={index}
-                    className={cn(
-                      'flex items-end gap-2',
-                      message.role === 'user' ? 'justify-end' : 'justify-start'
-                    )}
-                  >
-                    {message.role === 'assistant' && (
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-                        <Bot className="h-5 w-5 text-white" />
-                      </div>
-                    )}
-                    <div
-                      className={cn(
-                        'max-w-[75%] rounded-lg px-4 py-2 shadow-sm',
-                        message.role === 'user'
-                          ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white'
-                          : 'bg-white dark:bg-slate-800 border'
-                      )}
-                    >
-                      <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
-                    </div>
-                  </div>
+          <ol ref={listRef} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto p-4">
+            {messages.map((m, i) => (
+              <li key={i} className={cn('flex flex-col gap-2', m.role === 'user' ? 'items-end' : 'items-start')}>
+                <span className="sr-only">{m.role === 'user' ? 'Sie:' : 'Berater:'}</span>
+                <p className={cn('max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm', m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                  {m.content}
+                </p>
+                {m.products?.map((p) => (
+                  <Link key={p.slug} href={`/produkte/${p.slug}`} className="flex w-[85%] items-center gap-3 rounded-xl border p-2 text-sm hover:bg-muted">
+                    <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">
+                      {p.image_url && <Image src={p.image_url} alt="" fill sizes="48px" className="object-cover" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{p.name}</span>
+                      <span className="text-muted-foreground">{formatPrice(p.price)}</span>
+                    </span>
+                  </Link>
                 ))}
-                {loading && (
-                  <div className="flex items-end gap-2 justify-start">
-                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-                      <Bot className="h-5 w-5 text-white" />
-                    </div>
-                    <div className="bg-white dark:bg-slate-800 border rounded-lg px-4 py-2">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                        <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                        <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
-          </CardContent>
+              </li>
+            ))}
+            {pending && (
+              <li className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Berater schreibt …
+              </li>
+            )}
+          </ol>
 
-          <CardFooter className="border-t p-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSend();
-              }}
-              className="flex w-full gap-2"
-            >
-              <Input
-                placeholder="Nachricht eingeben..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                disabled={loading}
-              />
-              <Button type="submit" size="icon" disabled={loading || !input.trim()}>
-                <Send className="h-4 w-4" />
-              </Button>
-            </form>
-          </CardFooter>
-        </Card>
+          {messages.length === 1 && (
+            <div className="flex flex-wrap gap-2 px-4 pb-3">
+              {EXAMPLES.map((e) => (
+                <button key={e} onClick={() => send(e)} className="rounded-full border px-3 py-1 text-xs hover:bg-muted">
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex gap-2 border-t p-3">
+            <label htmlFor="chat-eingabe" className="sr-only">Nachricht</label>
+            <Input id="chat-eingabe" ref={inputRef} value={input} maxLength={500} onChange={(e) => setInput(e.target.value)} placeholder="Ihre Frage …" disabled={pending} />
+            <Button type="submit" size="icon" aria-label="Senden" disabled={pending || !input.trim()}>
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
+        </section>
       )}
     </>
   );

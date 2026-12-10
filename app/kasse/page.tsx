@@ -1,256 +1,121 @@
-"use client";
+'use client';
 
-import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCart } from '@/hooks/use-cart';
-import { useAuth } from '@/contexts/auth-context';
-import { supabase } from '@/lib/supabase';
+import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { toast } from 'sonner';
+import OrderSummary from '@/components/order-summary';
+import { useAuth } from '@/contexts/auth-context';
+import { useCart } from '@/contexts/cart-context';
+import { type ShippingErrors, type ShippingForm, validateShipping } from '@/lib/checkout';
+import { placeOrder } from '@/lib/orders';
+import { formatPrice } from '@/lib/pricing';
+
+const FIELDS: { name: keyof ShippingForm; label: string; type?: string; autoComplete: string; wide?: boolean }[] = [
+  { name: 'firstName', label: 'Vorname', autoComplete: 'given-name' },
+  { name: 'lastName', label: 'Nachname', autoComplete: 'family-name' },
+  { name: 'email', label: 'E-Mail', type: 'email', autoComplete: 'email', wide: true },
+  { name: 'phone', label: 'Telefon', type: 'tel', autoComplete: 'tel', wide: true },
+  { name: 'street', label: 'Straße und Hausnummer', autoComplete: 'street-address', wide: true },
+  { name: 'postalCode', label: 'Postleitzahl', autoComplete: 'postal-code' },
+  { name: 'city', label: 'Stadt', autoComplete: 'address-level2' },
+  { name: 'country', label: 'Land', autoComplete: 'country-name', wide: true },
+];
 
 export default function CheckoutPage() {
-  const [mounted, setMounted] = useState(false);
   const router = useRouter();
-  const { user } = useAuth();
-  const { items, total, clearCart } = useCart();
-  const [loading, setLoading] = useState(false);
-
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: user?.email || '',
-    phone: '',
-    street: '',
-    city: '',
-    postalCode: '',
-    country: 'Deutschland',
+  const { user, authAvailable, loading: authLoading } = useAuth();
+  const { lines, ready, subtotal, shipping, total, refresh, clear } = useCart();
+  const [form, setForm] = useState<ShippingForm>({
+    firstName: '', lastName: '', email: '', phone: '', street: '', postalCode: '', city: '', country: 'Deutschland',
   });
+  const [errors, setErrors] = useState<ShippingErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (user?.email) setForm((f) => (f.email ? f : { ...f, email: user.email! }));
+  }, [user]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  useEffect(() => {
+    if (ready && !submitting && lines.length === 0) router.replace('/warenkorb');
+  }, [ready, lines.length, submitting, router]);
 
-    try {
-      const shippingAddress = {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        street: formData.street,
-        city: formData.city,
-        postalCode: formData.postalCode,
-        country: formData.country,
-      };
+  if (!ready || authLoading) return null;
 
-      const orderTotal = total >= 50 ? total : total + 4.99;
-
-      const { data: order, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          user_id: user!.id,
-          status: 'pending',
-          total: orderTotal,
-          shipping_address: shippingAddress,
-          billing_address: shippingAddress,
-        })
-        .select()
-        .single();
-
-      if (orderError) throw orderError;
-
-      const orderItems = items.map((item) => ({
-        order_id: order.id,
-        product_id: item.product_id,
-        quantity: item.quantity,
-        price: item.product.price,
-      }));
-
-      const { error: itemsError } = await supabase
-        .from('order_items')
-        .insert(orderItems);
-
-      if (itemsError) throw itemsError;
-
-      for (const item of items) {
-        await supabase
-          .from('products')
-          .update({ stock: item.product.stock - item.quantity })
-          .eq('id', item.product_id);
-      }
-
-      await clearCart();
-
-      toast.success('Bestellung erfolgreich aufgegeben!');
-      router.push(`/bestellungen`);
-    } catch (error) {
-      toast.error('Fehler bei der Bestellung');
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (!mounted) {
+  if (authAvailable && !user) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <div className="flex justify-center items-center min-h-[400px]">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        </div>
+      <div className="container mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Bitte melden Sie sich an</h1>
+        <p className="mt-2 text-muted-foreground">Ihr Warenkorb bleibt erhalten und wird nach der Anmeldung übernommen.</p>
+        <Button asChild className="mt-8"><Link href="/anmelden?weiter=/kasse">Anmelden</Link></Button>
       </div>
     );
   }
 
-  if (!user) {
-    router.push('/anmelden');
-    return null;
-  }
-
-  if (items.length === 0) {
-    router.push('/warenkorb');
-    return null;
-  }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { data, errors: found } = validateShipping(form);
+    setErrors(found);
+    if (!data) {
+      document.getElementById(Object.keys(found)[0])?.focus();
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const orderId = await placeOrder(data, lines);
+      if (authAvailable) await refresh(); // the database already emptied the cart
+      else await clear();
+      router.push(`/bestellungen?neu=${orderId}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Die Bestellung ist fehlgeschlagen.');
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="container mx-auto px-4 py-12">
-      <h1 className="text-4xl font-bold mb-8">Kasse</h1>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Lieferadresse</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">Vorname *</Label>
-                    <Input
-                      id="firstName"
-                      value={formData.firstName}
-                      onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Nachname *</Label>
-                    <Input
-                      id="lastName"
-                      value={formData.lastName}
-                      onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="email">E-Mail *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Telefon *</Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="street">Straße und Hausnummer *</Label>
-                  <Input
-                    id="street"
-                    value={formData.street}
-                    onChange={(e) => setFormData({ ...formData, street: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="postalCode">Postleitzahl *</Label>
-                    <Input
-                      id="postalCode"
-                      value={formData.postalCode}
-                      onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="city">Stadt *</Label>
-                    <Input
-                      id="city"
-                      value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="country">Land *</Label>
-                  <Input
-                    id="country"
-                    value={formData.country}
-                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                  {loading ? 'Wird bearbeitet...' : 'Zahlungspflichtig bestellen'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Bestellübersicht</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {items.map((item) => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span>
-                    {item.product.name} x {item.quantity}
-                  </span>
-                  <span>{(item.product.price * item.quantity).toFixed(2)} €</span>
-                </div>
-              ))}
-
-              <div className="border-t pt-4 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Zwischensumme</span>
-                  <span>{total.toFixed(2)} €</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Versand</span>
-                  <span>{total >= 50 ? 'Kostenlos' : '4.99 €'}</span>
-                </div>
-                <div className="flex justify-between text-lg font-bold pt-2 border-t">
-                  <span>Gesamt</span>
-                  <span>{(total >= 50 ? total : total + 4.99).toFixed(2)} €</span>
-                </div>
+      <h1 className="mb-8 text-3xl font-bold tracking-tight md:text-4xl">Kasse</h1>
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <form noValidate onSubmit={handleSubmit} className="rounded-2xl border p-6" aria-labelledby="lieferadresse">
+          <h2 id="lieferadresse" className="mb-6 text-lg font-semibold">Lieferadresse</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FIELDS.map((f) => (
+              <div key={f.name} className={f.wide ? 'sm:col-span-2' : undefined}>
+                <Label htmlFor={f.name}>{f.label}</Label>
+                <Input
+                  id={f.name}
+                  name={f.name}
+                  type={f.type ?? 'text'}
+                  autoComplete={f.autoComplete}
+                  value={form[f.name]}
+                  onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
+                  aria-invalid={Boolean(errors[f.name])}
+                  aria-describedby={errors[f.name] ? `${f.name}-fehler` : undefined}
+                  className="mt-1.5"
+                />
+                {errors[f.name] && <p id={`${f.name}-fehler`} className="mt-1 text-sm text-destructive">{errors[f.name]}</p>}
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            ))}
+          </div>
+          <Button type="submit" size="lg" className="mt-8 w-full" disabled={submitting}>
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Bestellung wird gesendet …</> : `Zahlungspflichtig bestellen (${formatPrice(total)})`}
+          </Button>
+          {!authAvailable && <p className="mt-3 text-center text-sm text-muted-foreground">Demo: Es wird keine echte Bestellung ausgelöst.</p>}
+        </form>
+        <OrderSummary subtotal={subtotal} shipping={shipping} total={total}>
+          <ul className="mb-4 space-y-2 border-b pb-4 text-sm">
+            {lines.map((l) => (
+              <li key={l.productId} className="flex justify-between gap-4">
+                <span>{l.quantity} × {l.product.name}</span>
+                <span className="shrink-0">{formatPrice(l.product.price * l.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+        </OrderSummary>
       </div>
     </div>
   );

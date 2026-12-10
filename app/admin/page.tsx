@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Package, ShoppingBag, Users, TrendingUp } from 'lucide-react';
@@ -13,7 +13,7 @@ import OrderManagement from '@/components/admin/order-management';
 
 export default function AdminPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isAdmin, loading } = useAuth();
   const [stats, setStats] = useState({
     totalProducts: 0,
     totalOrders: 0,
@@ -22,10 +22,14 @@ export default function AdminPage() {
   });
 
   useEffect(() => {
+    if (loading) return;
     if (!user) {
-      router.push('/anmelden');
+      router.replace('/anmelden?weiter=/admin');
       return;
     }
+    // The real protection is in the database (RLS + is_admin()); this only hides the UI.
+    if (!isAdmin) return;
+    const supabase = getSupabase()!;
 
     const fetchStats = async () => {
       const { count: productsCount } = await supabase
@@ -55,7 +59,18 @@ export default function AdminPage() {
     };
 
     fetchStats();
-  }, [user, router]);
+  }, [user, isAdmin, loading, router]);
+
+  if (loading || !user) return null;
+
+  if (!isAdmin) {
+    return (
+      <div className="container mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Kein Zugriff</h1>
+        <p className="mt-2 text-muted-foreground">Dieser Bereich ist nur für Administratoren.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-12">

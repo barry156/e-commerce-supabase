@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { Edit, Plus, Trash } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+
+// The admin page only renders these components when Supabase is configured.
+const supabase = getSupabase()!;
 
 interface Product {
   id: string;
@@ -86,7 +89,7 @@ export default function ProductManagement() {
       setIsDialogOpen(false);
       resetForm();
       fetchProducts();
-    } catch (error) {
+    } catch {
       toast.error('Fehler beim Speichern');
     }
   };
@@ -99,7 +102,7 @@ export default function ProductManagement() {
       if (error) throw error;
       toast.success('Produkt gelöscht');
       fetchProducts();
-    } catch (error) {
+    } catch {
       toast.error('Fehler beim Löschen');
     }
   };
@@ -192,7 +195,8 @@ export default function ProductManagement() {
                     type="number"
                     step="0.01"
                     value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) })}
+                    min="0"
+                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
                     required
                   />
                 </div>
@@ -203,7 +207,9 @@ export default function ProductManagement() {
                     id="stock"
                     type="number"
                     value={formData.stock}
-                    onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) })}
+                    min="0"
+                    step="1"
+                    onChange={(e) => setFormData({ ...formData, stock: Math.max(0, Math.trunc(Number(e.target.value) || 0)) })}
                     required
                   />
                 </div>

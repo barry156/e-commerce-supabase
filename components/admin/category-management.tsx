@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { Edit, Plus, Trash } from 'lucide-react';
+
+// The admin page only renders these components when Supabase is configured.
+const supabase = getSupabase()!;
 
 interface Category {
   id: string;
@@ -64,7 +67,7 @@ export default function CategoryManagement() {
       setIsDialogOpen(false);
       resetForm();
       fetchCategories();
-    } catch (error) {
+    } catch {
       toast.error('Fehler beim Speichern');
     }
   };
@@ -77,7 +80,7 @@ export default function CategoryManagement() {
       if (error) throw error;
       toast.success('Kategorie gelöscht');
       fetchCategories();
-    } catch (error) {
+    } catch {
       toast.error('Fehler beim Löschen');
     }
   };
