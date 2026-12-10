@@ -1,5 +1,7 @@
 # Lumen Shop – E-Commerce mit Next.js 15 & Supabase
 
+**Live-Demo: [lumen-shop-one.vercel.app](https://lumen-shop-one.vercel.app)**
+
 Ein vollständiger Online-Shop als Portfolio-Projekt: Katalog mit Suche und Filtern, Warenkorb, Checkout, Bestellhistorie, Admin-Bereich und ein Einkaufsberater (OpenAI oder regelbasiert).
 
 **Läuft auch ohne Backend:** Ohne Supabase-Zugangsdaten startet der Shop im Demo-Modus (Katalog aus `lib/demo-data.json`, Warenkorb und Bestellungen im `localStorage`).
